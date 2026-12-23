@@ -1,12 +1,17 @@
 from decimal import Decimal
+from pathlib import Path
+from subprocess import CalledProcessError
+from tempfile import TemporaryDirectory
+from urllib.parse import urlencode
 
 from django import forms
-from django.conf import settings
 from django.contrib import admin
 from django.core.exceptions import FieldError, ValidationError
 from django.db import models
 from django.db.models import Case, F, Value, When
 from django.db.models.functions import Round
+from django.http import HttpResponse, HttpResponseBadRequest
+from django.template.response import TemplateResponse
 from django.urls import reverse
 from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
@@ -15,8 +20,18 @@ from unfold.admin import ModelAdmin, TabularInline
 
 from fredagscafeen.admin import CustomModelAdmin
 from fredagscafeen.admin_view import custom_admin_view
+from printer.forms import PrintForm
+from printer.latex import LatexError, generate_pdf
+from printer.models import Printer
 from printer.views import pdf_preview
 
+from .bar_menu import (
+    MENU_CATEGORY_CHOICES,
+    BarMenuContext,
+    BarMenuOptionsForm,
+    build_bar_menu,
+    prepare_bar_menu_images,
+)
 from .models import (
     BeerType,
     Brewery,
@@ -425,26 +440,6 @@ class InventoryAdmin(CustomModelAdmin):
         return obj.entries.count()
 
 
-class BarMenuContext:
-    file_name = "barmenu"
-    file_path = "barmenu/barmenu.tex"
-
-    @staticmethod
-    def get_context():
-        shelves = Shelf.objects.all().prefetch_related(
-            "shelf_items__item__brewery", "shelf_items__item__type"
-        )
-
-        gluten_free_icon = settings.STATIC_ROOT + "images/no-gluten.png"
-        non_alcoholic_icon = settings.STATIC_ROOT + "images/no-alcohol.png"
-
-        return {
-            "shelves": shelves,
-            "gluten_free_icon": gluten_free_icon,
-            "non_alcoholic_icon": non_alcoholic_icon,
-        }
-
-
 class ShelfLabelContext:
     file_name = "shelf_labels"
     file_path = "shelf_labels/shelf_labels.tex"
@@ -470,6 +465,119 @@ class ShelfLabelContext:
 @custom_admin_view("items", "generate shelf labels")
 def generate_shelf_labels(admin, request):
     return pdf_preview(request, admin.admin_site, ShelfLabelContext)
+
+
+@custom_admin_view("items", "generate bar menu")
+def generate_bar_menu(admin, request):
+    options = request.GET.copy()
+    if not options:
+        barbaren = list(Fridge.objects.filter(name__iexact="BarBaren")[:2])
+        if len(barbaren) == 1:
+            options["barbaren"] = str(barbaren[0].pk)
+    if "options_submitted" not in options:
+        options.setlist("categories", [key for key, _ in MENU_CATEGORY_CHOICES])
+        options["new_column_per_category"] = "on"
+    options_form = BarMenuOptionsForm(options)
+    valid_options = options_form.is_valid()
+    menu = None
+    print_form = PrintForm(request.POST or None)
+
+    if valid_options:
+        selected = options_form.cleaned_data
+        menu = build_bar_menu(
+            selected["include_barbaren"],
+            selected["barbaren"],
+            categories=selected["categories"],
+            new_column_per_category=selected["new_column_per_category"],
+            category_order=selected["category_order"],
+        )
+        if request.GET.get("pdf") == "1" or request.method == "POST":
+            if request.method == "POST" and not print_form.is_valid():
+                pass
+            else:
+                try:
+                    with TemporaryDirectory() as work_dir:
+                        pdf_path = generate_pdf(work_dir, BarMenuContext(menu))
+                        if request.method == "POST":
+                            printer = print_form.cleaned_data["printer"]
+                            job_id = printer.print(pdf_path)
+                            return TemplateResponse(
+                                request,
+                                "print_status.html",
+                                {
+                                    **admin.admin_site.each_context(request),
+                                    "printer_name": printer.name,
+                                    "job_id": job_id,
+                                },
+                            )
+                        response = HttpResponse(
+                            Path(pdf_path).read_bytes(), content_type="application/pdf"
+                        )
+                except (LatexError, CalledProcessError, FileNotFoundError) as error:
+                    return HttpResponse(
+                        f"Kunne ikke generere eller printe menuen: {error}",
+                        content_type="text/plain",
+                        status=500,
+                    )
+                response["Content-Disposition"] = 'inline; filename="barmenu.pdf"'
+                response["Cache-Control"] = "private, no-store"
+                return response
+        with TemporaryDirectory() as work_dir:
+            prepare_bar_menu_images(menu, work_dir)
+    elif request.GET.get("pdf") == "1":
+        return HttpResponseBadRequest("Ugyldige menuindstillinger.")
+
+    pdf_url = None
+    options_url = None
+    if valid_options:
+        pdf_options = {
+            "options_submitted": "1",
+            "barbaren": selected["barbaren"].pk if selected["barbaren"] else "",
+            "categories": selected["categories"],
+            "category_order": selected["category_order"],
+        }
+        if selected["include_barbaren"]:
+            pdf_options["include_barbaren"] = "on"
+        if selected["new_column_per_category"]:
+            pdf_options["new_column_per_category"] = "on"
+        options_url = f"?{urlencode(pdf_options, doseq=True)}"
+        pdf_options["pdf"] = "1"
+        pdf_url = f"?{urlencode(pdf_options, doseq=True)}"
+
+    try:
+        connected = Printer.is_connected()
+        printer_error = None
+    except (CalledProcessError, FileNotFoundError) as error:
+        connected = False
+        printer_error = str(error)
+
+    choices_by_key = {
+        choice.data["value"]: choice for choice in options_form["categories"]
+    }
+    category_order = options_form.cleaned_data.get("category_order")
+    if category_order:
+        category_choices = [choices_by_key[key] for key in category_order]
+    else:
+        category_choices = list(choices_by_key.values())
+
+    return TemplateResponse(
+        request,
+        "admin/bar_menu.html",
+        {
+            **admin.admin_site.each_context(request),
+            "title": "Generer barmenu",
+            "options_form": options_form,
+            "category_choices": category_choices,
+            "print_form": print_form,
+            "connected": connected,
+            "printer_error": printer_error,
+            "pdf_url": pdf_url,
+            "options_url": options_url,
+            "warnings": menu["warnings"] if menu else [],
+            "unassigned_shelves": menu["unassigned_shelves"] if menu else [],
+            "image_warnings": menu.get("image_warnings", []) if menu else [],
+        },
+    )
 
 
 class ShelfItemInlineFormSet(forms.models.BaseInlineFormSet):

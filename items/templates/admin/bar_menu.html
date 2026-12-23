@@ -1,0 +1,101 @@
+{% extends "admin/base_site.html" %}
+{% load unfold %}
+
+{% block content %}
+<form method="get" class="flex flex-col gap-3 mb-6">
+    <input type="hidden" name="options_submitted" value="1">
+    <div>{{ options_form.include_barbaren }} <label for="{{ options_form.include_barbaren.id_for_label }}">{{ options_form.include_barbaren.label }}</label></div>
+    <div>
+        <label for="{{ options_form.barbaren.id_for_label }}">{{ options_form.barbaren.label }}</label>
+        {{ options_form.barbaren }}
+        <p>{{ options_form.barbaren.help_text }}</p>
+        {{ options_form.barbaren.errors }}
+    </div>
+    <div>{{ options_form.new_column_per_category }} <label for="{{ options_form.new_column_per_category.id_for_label }}">{{ options_form.new_column_per_category.label }}</label></div>
+    <fieldset>
+        <legend>{{ options_form.categories.label }}</legend>
+        <p>Vælg kategorier, brug pilene til at ændre rækkefølgen, og tryk Opdater menu.</p>
+        <ol id="category-order" class="flex flex-col gap-2">
+            {% for choice in category_choices %}
+                <li class="flex items-center gap-2">
+                    <input type="hidden" name="category_order" value="{{ choice.data.value }}">
+                    {{ choice.tag }} <label for="{{ choice.id_for_label }}">{{ choice.choice_label }}</label>
+                    <button type="button" class="category-up border rounded px-2 disabled:opacity-40" aria-label="Flyt {{ choice.choice_label }} op" hidden>↑</button>
+                    <button type="button" class="category-down border rounded px-2 disabled:opacity-40" aria-label="Flyt {{ choice.choice_label }} ned" hidden>↓</button>
+                </li>
+            {% endfor %}
+        </ol>
+        <noscript>Rækkefølgen kan ændres, når JavaScript er slået til.</noscript>
+        <p id="category-order-status" class="sr-only" aria-live="polite"></p>
+        {{ options_form.categories.errors }}
+        {{ options_form.category_order.errors }}
+    </fieldset>
+    <div>{% component "unfold/components/button.html" with type="submit" %}Opdater menu{% endcomponent %}</div>
+</form>
+
+{% if warnings %}
+<div class="mb-6 p-4 border border-amber-500 rounded">
+    <strong>Varer med manglende eller ukendt type:</strong>
+    {% for item in warnings %}<a href="{% url 'admin:items_item_change' item.pk %}">{{ item.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}.
+    Kontroller deres placering og opdater typen.
+</div>
+{% endif %}
+
+{% if unassigned_shelves %}
+<div class="mb-6 p-4 border border-amber-500 rounded">
+    <strong>Hylder uden køleskab:</strong>
+    {% for shelf in unassigned_shelves %}<a href="{% url 'admin:items_shelf_change' shelf.pk %}">{{ shelf.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}.
+    Varerne er med i menuen, men mangler en placering.
+</div>
+{% endif %}
+
+{% if image_warnings %}
+<div class="mb-6 p-4 border border-amber-500 rounded">
+    <strong>Varer med manglende eller ulæseligt billede (logoet vises i stedet):</strong>
+    {% for item in image_warnings %}<a href="{% url 'admin:items_item_change' item.pk %}">{{ item.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}.
+</div>
+{% endif %}
+
+{% if pdf_url %}
+<form method="post" action="{{ options_url }}" class="flex flex-col gap-3 mb-6">
+    {% csrf_token %}
+    <p>Printerserver: {% if connected %}Forbundet{% else %}Ikke forbundet{% endif %}</p>
+    {% if printer_error %}<p>{{ printer_error }}</p>{% endif %}
+    {{ print_form.printer.label_tag }} {{ print_form.printer }} {{ print_form.printer.errors }}
+    <div class="flex gap-2">
+        {% component "unfold/components/button.html" with type="submit" %}Print menu{% endcomponent %}
+        <a href="{{ pdf_url }}" target="_blank" rel="noopener">Åbn / download PDF</a>
+    </div>
+    <p>Menuen genereres igen ved print og bruger de aktuelle varer og priser.</p>
+</form>
+<object data="{{ pdf_url }}" type="application/pdf" style="width: 100%; height: 75vh">
+    <a href="{{ pdf_url }}">Åbn PDF</a>
+</object>
+{% endif %}
+<script>
+    const categoryList = document.getElementById("category-order");
+    const categoryStatus = document.getElementById("category-order-status");
+    function updateCategoryButtons() {
+        for (const row of categoryList.children) {
+            const up = row.querySelector(".category-up");
+            const down = row.querySelector(".category-down");
+            up.hidden = down.hidden = false;
+            up.disabled = !row.previousElementSibling;
+            down.disabled = !row.nextElementSibling;
+        }
+    }
+    categoryList.addEventListener("click", (event) => {
+        const button = event.target.closest("button");
+        if (!button) return;
+        const row = button.closest("li");
+        const movingUp = button.classList.contains("category-up");
+        const neighbour = movingUp ? row.previousElementSibling : row.nextElementSibling;
+        if (!neighbour) return;
+        categoryList.insertBefore(movingUp ? row : neighbour, movingUp ? neighbour : row);
+        updateCategoryButtons();
+        (button.disabled ? row.querySelector(movingUp ? ".category-down" : ".category-up") : button).focus();
+        categoryStatus.textContent = `${row.querySelector("label").textContent}: placering ${Array.from(categoryList.children).indexOf(row) + 1} af ${categoryList.children.length}`;
+    });
+    updateCategoryButtons();
+</script>
+{% endblock %}

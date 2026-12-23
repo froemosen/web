@@ -19,7 +19,7 @@ def _get_render_context(work_dir, latex_context):
 
 def generate_pdf(work_dir, latex_context):
     file_name = latex_context.file_name
-    with (Path(work_dir) / f"{file_name}.tex").open("w") as f:
+    with (Path(work_dir) / f"{file_name}.tex").open("w", encoding="utf-8") as f:
         latex = render_to_string(
             latex_context.file_path, _get_render_context(work_dir, latex_context)
         )

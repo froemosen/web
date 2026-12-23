@@ -1,88 +1,89 @@
-{% load latex_trunc %}
 {% load latex_escape %}
-
-\documentclass[a4paper,oneside,article,11pt,landscape]{memoir}
-\usepackage[margin=1cm]{geometry}
+\documentclass[a4paper,12pt]{article}
 \usepackage[utf8]{inputenc}
-\usepackage{microtype}
-\usepackage[table]{xcolor}
-\usepackage{longtable}[=v4.13]%
-\usepackage{tabu}
-\usepackage[breakall,fit]{truncate}
-\usepackage{trimclip}
-\usepackage{lscape}
-\usepackage{icomma}
-\usepackage{tikz}
-\usepackage{pdfpages}
+\usepackage[T1]{fontenc}
+\usepackage[margin=16mm,top=32mm,bottom=20mm,headheight=22mm,headsep=3mm]{geometry}
 \usepackage{graphicx}
-\usepackage{array}
-\usepackage{booktabs}
-
-\newcommand*\coins[1]{\tikz[baseline=(char.base)]{
-          \node[shape=circle,draw,fill=white,inner sep=1pt] at (-0.15, 0) (char) {\phantom{#1}};
-          \node[shape=circle,draw,fill=white,inner sep=1pt] at (-0.075, 0) (char) {\phantom{#1}};
-            \node[shape=circle,draw,fill=white,inner sep=1pt] (char) {#1};}}
-\newcommand\krcoins{\coins{\tiny kr}}
-
-% Define commands for abbreviations
-\newcommand{\glutenfree}{GF}
-\newcommand{\nonalcoholic}{NA}
-
-% Command for ampersand in item name
-\newcommand\amp{\&~}
-
-\renewcommand\TruncateMarker{}
-
-\pagestyle{empty}
-
+\usepackage{xcolor}
+\usepackage{multicol}
+\usepackage{fancyhdr}
+\usepackage{tikz}
+\usepackage{eso-pic}
+\definecolor{fcblue}{HTML}{0C1A8F}
+\setlength{\parindent}{0pt}
+\setlength{\columnsep}{9mm}
+\setlength{\columnseprule}{0pt}
+\newcommand{\MenuImage}[1]{\includegraphics[width=22mm,height=22mm,keepaspectratio]{\detokenize{#1}}}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\includegraphics[width=27mm,height=14mm,keepaspectratio]{\detokenize{% templatetag openbrace %}{% autoescape off %}{{ logo_path }}{% endautoescape %}{% templatetag closebrace %}}}
+\fancyhead[R]{\color{fcblue}\sffamily\bfseries\Large Fredagscaféen\\[-1mm]\normalsize Barmenu}
+\renewcommand{\headrulewidth}{0.5pt}
+\fancyfoot[L]{\sffamily\footnotesize GF: glutenfri \quad NA: alkoholfri}
+\fancyfoot[R]{\sffamily\footnotesize {{ menu_date|date:"d.m.Y" }} \quad \thepage}
+\renewcommand{\footrulewidth}{0pt}
+\AddToShipoutPictureBG{%
+  \begin{tikzpicture}[remember picture,overlay]
+    \draw[fcblue,line width=1pt] ([xshift=6mm,yshift=-6mm]current page.north west)
+      rectangle ([xshift=-6mm,yshift=6mm]current page.south east);
+    \draw[fcblue!55,line width=.4pt] ([xshift=7.4mm,yshift=-7.4mm]current page.north west)
+      rectangle ([xshift=-7.4mm,yshift=7.4mm]current page.south east);
+  \end{tikzpicture}%
+}
 \begin{document}
-
-{% for shelf in shelves %}
-
-\begin{minipage}[l]{0.45\linewidth}
-\begin{longtable}[l]{p{2.2cm}p{6cm}rp{1.5cm} }
-
-\large {{ shelf.name|latex_escape }} & & &  \\
-\toprule
-\textbf{Type} & \textbf{Name} & \textbf{Price} &  \\
-\midrule
-\endfirsthead
-
-\toprule
-\textbf{Type} & \textbf{Name} & \textbf{Price} &  \\
-\midrule
-\endhead
-
-\bottomrule
-\endfoot
-
-{% for shelf_item in shelf.shelf_items.all %}
-{% with item=shelf_item.item %}
-{{ item.type.name|default:"--"|latex_escape }} &
-{{ item.latex_safe_name|latex_escape }} &
-{{ item.priceInDKK|floatformat:0|latex_escape }} kr &
-{% if item.glutenFree %}\glutenfree{% endif %}{% if item.nonAlcoholic %}{% if item.glutenFree %}, {% endif %}\nonalcoholic{% endif %} \\
+\sffamily
+{% if sections %}
+\begin{multicols}{2}
+\raggedcolumns
+{% for section in sections %}
+{% if not forloop.first %}
+{% if new_column_per_category %}\columnbreak{% else %}\vspace{2mm}{% endif %}
+{% endif %}
+{% for group in section.groups %}
+{% for entry in group.items %}
+{% with item=entry.item %}
+\noindent\begin{minipage}{\linewidth}
+{% if forloop.first %}
+{% if forloop.parentloop.first %}
+{\Large\bfseries\color{fcblue} {{ section.title|latex_escape }}}\par
+\vspace{-2mm}
+{\color{fcblue}\rule{\linewidth}{0.6pt}}\par
+{% endif %}
+{% if group.label %}
+\vspace{2mm}{\color{fcblue}\bfseries {{ group.label|latex_escape }}}\par\vspace{1mm}
+{% else %}
+\vspace{2mm}
+{% endif %}
+{% endif %}
+\noindent\scalebox{0.95}{%
+% Counteract the scaling horizontally so each entry still fills its column.
+\begin{minipage}{\dimexpr\linewidth*20/19\relax}
+\begin{minipage}[c]{22mm}
+  \centering{% if entry.render_image_path %}\MenuImage{% templatetag openbrace %}{% autoescape off %}{{ entry.render_image_path }}{% endautoescape %}{% templatetag closebrace %}{% else %}\MenuImage{% templatetag openbrace %}{% autoescape off %}{{ logo_path }}{% endautoescape %}{% templatetag closebrace %}{% endif %}
+\end{minipage}\hspace{2mm}%
+\begin{minipage}[c]{\dimexpr\linewidth-24mm\relax}
+\raggedright{\bfseries {{ item.name|latex_escape }}\par}
+{\small\color{black!70}
+{% if item.brewery %}{{ item.brewery.name|latex_escape }} · {% endif %}
+{% if item.type %}{{ item.type.name|latex_escape }}{% else %}Type ikke angivet{% endif %}
+{% if item.abv != None %} · {{ item.abv|floatformat:"-1"|latex_escape }}\%{% endif %}
+{% if item.volumeInCentiliters %} · {{ item.volumeInCentiliters }} cl{% endif %}
+{% if item.glutenFree %} · GF{% endif %}{% if item.nonAlcoholic %} · NA{% endif %}
+\par}
+\begin{minipage}[b]{\dimexpr\linewidth-22mm\relax}\raggedright\small\color{black!70}
+{% for location in entry.locations %}{{ location.name|latex_escape }}{% if not forloop.last %}, {% endif %}{% empty %}Hylde uden køleskab{% endfor %}
+\end{minipage}\hfill
+\begin{minipage}[b]{21mm}\raggedleft\bfseries {{ item.priceInDKK|floatformat:"-2"|latex_escape }} kr.\end{minipage}\par
+\end{minipage}
+\end{minipage}%
+}%
+\end{minipage}\par\vspace{1.9mm}
 {% endwith %}
 {% endfor %}
-
-\end{longtable}
-\end{minipage}
-
-{% if not forloop.last %}
-\vspace{1cm}
-{% endif %}
-
 {% endfor %}
-
-% Legend at the bottom of the last page
-\vspace{2cm}
-\section*{Abbreviations}
-
-\begin{tabular}{cl}
-\toprule
-\glutenfree & Gluten Free \\
-\nonalcoholic & Non-Alcoholic \\
-\bottomrule
-\end{tabular}
-
+{% endfor %}
+\end{multicols}
+{% else %}
+Ingen varer fundet med de valgte indstillinger.
+{% endif %}
 \end{document}
