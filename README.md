@@ -56,37 +56,6 @@ which can be installed on Ubuntu with `sudo apt install libpq-dev`.
 1. `git push`
 2. Build docker image and redeploy: `ssh ubuntu@fredagscafeen.dk 'cd web && git pull && docker compose build && docker compose up -d'`
 
-## Bar menu
-
-In the admin dashboard, open **Items → Generate bar menu** to preview, download,
-or print an A4 menu. It includes in-stock items assigned to a shelf; BarBaren is
-excluded by default. A fridge named BarBaren is selected automatically when
-there is exactly one match, or it can be selected in the form. Shelves without a
-fridge are included and flagged in the preview. All main categories are
-selected by default; they can be included or excluded individually and reordered
-using the arrow buttons (requires JavaScript). The option to start each main
-category in a new column is enabled by default and can be turned off. The preview,
-PDF and printout use the same selected options and category order.
-The options apply to the current menu and are not saved permanently.
-
-Products are grouped using the type mapping in `items/bar_menu.py`; update it
-when new types need a menu section. The beer groups include pilsner/blonde,
-lager, bock, IPA/pale ale, ale, Belgian beer, wheat beer, sour and stout/porter.
-Recognised alcoholic beer types priced at 12 DKK, and beer products named
-"Valgfri", appear under ordinary bottled beers;
-other recognised beers are special beers. The non-alcoholic flag takes
-precedence for recognised beer types, and the `Non-Alcoholic` type is also
-listed as non-alcoholic beer. Alcohol-free beers are listed together without
-subgroups. RTD and cider share a category, followed by drinks (including Mixed
-Shots) and a separate category for other shots. Items are sorted alphabetically
-by name within each subgroup or undivided section.
-
-Missing types use an unambiguous typed shelf neighbour for placement when
-possible, while the non-alcoholic flag still takes precedence for beer.
-Otherwise they and unmapped types go under **Andet**. The preview flags these
-items and missing or unreadable product images. The logo replaces unavailable
-images. Printing regenerates the menu with the current stock, prices and
-selected options.
 
 ## Setup admin user on server
 

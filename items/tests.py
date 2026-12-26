@@ -616,11 +616,15 @@ class BarMenuTest(TestCase):
         self.item("Special", self.shelf, self.ipa)
         self.item("Cider", self.shelf, BeerType.objects.create(name="Cider"))
         self.item("Shot", self.shelf, BeerType.objects.create(name="Shots"))
-        order = ["rtd_cider"] + [
-            key
-            for key, _ in MENU_CATEGORY_CHOICES
-            if key not in {"rtd_cider", "special_beer"}
-        ] + ["special_beer"]
+        order = (
+            ["rtd_cider"]
+            + [
+                key
+                for key, _ in MENU_CATEGORY_CHOICES
+                if key not in {"rtd_cider", "special_beer"}
+            ]
+            + ["special_beer"]
+        )
         for column_break in (True, False):
             with self.subTest(column_break=column_break):
                 menu = build_bar_menu(
@@ -763,7 +767,9 @@ class BarMenuAdminTest(TestCase):
             expected_order,
         )
         self.assertEqual(
-            parse_qs(urlsplit(response.context_data["pdf_url"]).query)["category_order"],
+            parse_qs(urlsplit(response.context_data["pdf_url"]).query)[
+                "category_order"
+            ],
             expected_order,
         )
         self.assertEqual(

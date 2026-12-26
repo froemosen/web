@@ -2,36 +2,51 @@
 {% load unfold %}
 
 {% block content %}
-<form method="get" class="flex flex-col gap-3 mb-6">
+<form method="get" class="bar-menu-options flex flex-col gap-3 mb-6">
     <input type="hidden" name="options_submitted" value="1">
-    <div>{{ options_form.include_barbaren }} <label for="{{ options_form.include_barbaren.id_for_label }}">{{ options_form.include_barbaren.label }}</label></div>
-    <div>
-        <label for="{{ options_form.barbaren.id_for_label }}">{{ options_form.barbaren.label }}</label>
-        {{ options_form.barbaren }}
-        <p>{{ options_form.barbaren.help_text }}</p>
-        {{ options_form.barbaren.errors }}
-    </div>
-    <div>{{ options_form.new_column_per_category }} <label for="{{ options_form.new_column_per_category.id_for_label }}">{{ options_form.new_column_per_category.label }}</label></div>
-    <fieldset>
-        <legend>{{ options_form.categories.label }}</legend>
-        <p>Vælg kategorier, brug pilene til at ændre rækkefølgen, og tryk Opdater menu.</p>
-        <ol id="category-order" class="flex flex-col gap-2">
-            {% for choice in category_choices %}
-                <li class="flex items-center gap-2">
-                    <input type="hidden" name="category_order" value="{{ choice.data.value }}">
-                    {{ choice.tag }} <label for="{{ choice.id_for_label }}">{{ choice.choice_label }}</label>
-                    <button type="button" class="category-up border rounded px-2 disabled:opacity-40" aria-label="Flyt {{ choice.choice_label }} op" hidden>↑</button>
-                    <button type="button" class="category-down border rounded px-2 disabled:opacity-40" aria-label="Flyt {{ choice.choice_label }} ned" hidden>↓</button>
-                </li>
-            {% endfor %}
-        </ol>
-        <noscript>Rækkefølgen kan ændres, når JavaScript er slået til.</noscript>
-        <p id="category-order-status" class="sr-only" aria-live="polite"></p>
-        {{ options_form.categories.errors }}
-        {{ options_form.category_order.errors }}
-    </fieldset>
-    <div>{% component "unfold/components/button.html" with type="submit" %}Opdater menu{% endcomponent %}</div>
+    <details class="border rounded p-3">
+        <summary class="cursor-pointer font-semibold">Indstillinger</summary>
+        <div class="flex flex-col gap-3 mt-3">
+            <div>{{ options_form.new_column_per_category }} <label for="{{ options_form.new_column_per_category.id_for_label }}">{{ options_form.new_column_per_category.label }}</label></div>
+            <div>{{ options_form.include_barbaren }} <label for="{{ options_form.include_barbaren.id_for_label }}">{{ options_form.include_barbaren.label }}</label></div>
+            <div>
+                <label for="{{ options_form.barbaren.id_for_label }}">{{ options_form.barbaren.label }}</label>
+                {{ options_form.barbaren }}
+                <p>{{ options_form.barbaren.help_text }}</p>
+                {{ options_form.barbaren.errors }}
+            </div>
+            <fieldset>
+                <legend>{{ options_form.categories.label }}</legend>
+                <p>Vælg kategorier, brug pilene til at ændre rækkefølgen, og tryk Opdater menu.</p>
+                <ol id="category-order" class="flex flex-col gap-2">
+                    {% for choice in category_choices %}
+                        <li class="flex items-center gap-2 border rounded p-2">
+                            <input type="hidden" name="category_order" value="{{ choice.data.value }}">
+                            {{ choice.tag }} <label for="{{ choice.id_for_label }}">{{ choice.choice_label }}</label>
+                            <button type="button" class="category-up border rounded px-2 disabled:opacity-40" aria-label="Flyt {{ choice.choice_label }} op" hidden>↑</button>
+                            <button type="button" class="category-down border rounded px-2 disabled:opacity-40" aria-label="Flyt {{ choice.choice_label }} ned" hidden>↓</button>
+                        </li>
+                    {% endfor %}
+                </ol>
+                <noscript>Rækkefølgen kan ændres, når JavaScript er slået til.</noscript>
+                <p id="category-order-status" class="sr-only" aria-live="polite"></p>
+                {{ options_form.categories.errors }}
+                {{ options_form.category_order.errors }}
+            </fieldset>
+        </div>
+    </details>
+    <div>{% component "unfold/components/button.html" with type="submit" %}Generér PDF{% endcomponent %}</div>
 </form>
+<style>
+    .bar-menu-options input[type="checkbox"] {
+        width: 1.125rem;
+        height: 1.125rem;
+    }
+    .bar-menu-options #id_barbaren {
+        width: 16rem;
+        max-width: 100%;
+    }
+</style>
 
 {% if warnings %}
 <div class="mb-6 p-4 border border-amber-500 rounded">

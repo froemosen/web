@@ -61,6 +61,7 @@ BEER_GROUPS = (
             "Session IPA",
             "Double IPA",
             "Imperial IPA",
+            "Double IPA",
             "Triple IPA",
             "Black IPA",
             "White IPA",
